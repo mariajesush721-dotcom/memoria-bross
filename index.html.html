@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Juegos de Memoria Bross</title>
+
+<style>
+body{
+    margin:0;
+    font-family:'Segoe UI',sans-serif;
+    background:linear-gradient(#87CEEB,#e3f2fd);
+    text-align:center;
+}
+
+.screen{display:none;padding:20px;}
+.active{display:block}
+
+/* PORTADA */
+.portada{
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    color:#fff;
+    background:linear-gradient(135deg,#4facfe,#00f2fe);
+    position:relative;
+}
+
+.mario-deco{position:absolute;font-size:40px;}
+.m1{top:20px;left:20px;}
+.m2{top:40px;right:30px;}
+.m3{bottom:30px;left:40px;}
+.m4{bottom:20px;right:20px;}
+
+h1{font-size:50px;}
+
+.play-btn{
+    padding:15px 30px;
+    border:none;
+    border-radius:30px;
+    background:#ff9800;
+    color:white;
+    font-size:18px;
+    cursor:pointer;
+}
+
+/* MUNDOS */
+.card{
+    display:inline-block;
+    padding:20px;
+    margin:10px;
+    border-radius:20px;
+    cursor:pointer;
+    color:white;
+    width:150px;
+    transition:.3s;
+}
+.card:hover{transform:scale(1.1);}
+
+/* TABLERO */
+.grid{
+    display:grid;
+    grid-template-columns:repeat(4,90px);
+    gap:15px;
+    justify-content:center;
+    margin-top:20px;
+}
+
+.card-game{
+    width:90px;height:90px;
+    background:#2196F3;
+    border-radius:15px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:35px;
+    cursor:pointer;
+}
+
+.open{background:#fff;}
+
+.top{margin:10px;font-size:18px;}
+
+.final{
+    font-size:30px;
+    margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<script>
+// ================= CONFIG =================
+const APP={
+title:"🎮 Juegos de Memoria Bross",
+subtitle:"Explora, aprende y gana",
+vidas:5
+};
+
+// 🔥 TODOS LOS MUNDOS DESBLOQUEADOS
+const WORLDS=[
+{name:"Colores",icon:"🎨",color:"#4CAF50",cards:["🔴","🔵","🟡","🟢"]},
+{name:"Animales",icon:"🐶",color:"#9C27B0",cards:["🐶","🐱","🐵","🐸"]},
+{name:"Frutas",icon:"🍎",color:"#FF5722",cards:["🍎","🍌","🍇","🍓"]},
+{name:"Números",icon:"🔢",color:"#3F51B5",cards:["1️⃣","2️⃣","3️⃣","4️⃣"]},
+{name:"Figuras",icon:"🔷",color:"#009688",cards:["🔺","🔵","🟩","⭐"]}
+];
+</script>
+
+<!-- PORTADA -->
+<div id="home" class="screen portada active">
+<div class="mario-deco m1">🍄</div>
+<div class="mario-deco m2">⭐</div>
+<div class="mario-deco m3">🧱</div>
+<div class="mario-deco m4">🍄</div>
+
+<h1 id="title"></h1>
+<p id="subtitle"></p>
+<button class="play-btn" onclick="showWorlds()">🎮 Jugar</button>
+</div>
+
+<!-- MUNDOS -->
+<div id="worlds" class="screen"></div>
+
+<!-- JUEGO -->
+<div id="game" class="screen">
+<h2 id="worldTitle"></h2>
+
+<div class="top">
+❤️ <span id="vidas"></span> ⭐ <span id="score"></span> ⏱ <span id="time"></span>
+</div>
+
+<div id="grid" class="grid"></div>
+
+<p id="msg"></p>
+<button onclick="back()">⬅ Volver</button>
+</div>
+
+<script>
+// SONIDOS
+const flipSound=new Audio("https://actions.google.com/sounds/v1/cartoon/pop.ogg");
+const winSound=new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg");
+
+// MUSICA
+const music=new Audio("https://actions.google.com/sounds/v1/ambiences/bird_forest.ogg");
+music.loop=true;
+
+// VARIABLES
+let currentWorld;
+let cards=[];
+let first=null;
+let second=null;
+let lock=false;
+let score=0;
+let vidas=APP.vidas;
+let timer;
+let seconds=0;
+
+// INICIO
+title.innerText=APP.title;
+subtitle.innerText=APP.subtitle;
+
+// MUNDOS
+function showWorlds(){
+home.classList.remove("active");
+worlds.classList.add("active");
+worlds.innerHTML="";
+
+WORLDS.forEach((w,i)=>{
+let div=document.createElement("div");
+div.className="card";
+div.style.background=w.color;
+div.innerHTML=`${w.icon}<br>${w.name}`;
+div.onclick=()=>startGame(i);
+worlds.appendChild(div);
+});
+}
+
+// JUEGO
+function startGame(i){
+currentWorld=i;
+worlds.classList.remove("active");
+game.classList.add("active");
+
+music.play();
+
+worldTitle.innerText=WORLDS[i].name;
+score=0;
+vidas=APP.vidas;
+seconds=0;
+
+startTimer();
+setup();
+update();
+}
+
+// CRONÓMETRO
+function startTimer(){
+clearInterval(timer);
+timer=setInterval(()=>{
+seconds++;
+time.innerText=seconds+"s";
+},1000);
+}
+
+// TABLERO
+function setup(){
+let base=WORLDS[currentWorld].cards;
+cards=[...base,...base].sort(()=>Math.random()-0.5);
+
+grid.innerHTML="";
+
+cards.forEach((c)=>{
+let div=document.createElement("div");
+div.className="card-game";
+div.dataset.value=c;
+div.innerText="❓";
+div.onclick=flip;
+grid.appendChild(div);
+});
+}
+
+// VOLTEAR
+function flip(){
+if(lock)return;
+
+flipSound.play();
+
+this.classList.add("open");
+this.innerText=this.dataset.value;
+
+if(!first){first=this;return;}
+
+second=this;
+lock=true;
+
+setTimeout(check,600);
+}
+
+// VALIDAR
+function check(){
+if(first.dataset.value===second.dataset.value){
+score+=10;
+
+if(score===WORLDS[currentWorld].cards.length*10){
+winSound.play();
+msg.innerText="🎉 Nivel completado";
+}
+}else{
+first.innerText="❓";
+second.innerText="❓";
+first.classList.remove("open");
+second.classList.remove("open");
+
+vidas--;
+}
+
+first=null;
+second=null;
+lock=false;
+update();
+}
+
+// ACTUALIZAR UI
+function update(){
+vidas.innerText=vidas;
+score.innerText=score;
+time.innerText=seconds+"s";
+}
+
+// VOLVER
+function back(){
+clearInterval(timer);
+game.classList.remove("active");
+worlds.classList.add("active");
+}
+</script>
+
+</body>
+</html>
